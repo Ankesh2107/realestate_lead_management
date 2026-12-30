@@ -18,7 +18,7 @@
 //      exact list per scene) and update playClip's call site to loop over
 //      the array, awaiting each in turn.
 
-require('dotenv').config();
+process.loadEnvFile();
 const fs = require('fs');
 const path = require('path');
 

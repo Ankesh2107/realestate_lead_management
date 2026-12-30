@@ -1,5 +1,5 @@
-import axios from 'axios';
 import logger from '../utils/logger';
+import { postToMeta } from '../utils/meta';
 import { handleIncoming } from '../services/debounceService';
 
 const VERIFY_TOKEN = process.env.WHATSAPP_VERIFY_TOKEN;
@@ -36,7 +36,7 @@ export async function receive(body: any): Promise<Response> {
       if (!text) continue;
 
       handleIncoming(
-        { channel: 'whatsapp', externalUserId: from, text, name, phone: from },
+        { channel: 'whatsapp', externalUserId: from, text, messageId: msg.id, name, phone: from },
         async (reply) => sendMessage(from, reply)
       );
     }
@@ -61,12 +61,10 @@ export async function sendMessage(to: string, text: string) {
     return;
   }
   try {
-    await axios.post(
-      `https://graph.facebook.com/${API_VERSION}/${PHONE_NUMBER_ID}/messages`,
-      { messaging_product: 'whatsapp', to, type: 'text', text: { body: text } },
-      { headers: { Authorization: `Bearer ${ACCESS_TOKEN}` } }
-    );
+    await postToMeta(`${API_VERSION}/${PHONE_NUMBER_ID}/messages`, ACCESS_TOKEN, {
+      messaging_product: 'whatsapp', to, type: 'text', text: { body: text },
+    });
   } catch (err: any) {
-    logger.error('[whatsapp] sendMessage failed', err.response?.data || err.message);
+    logger.error('[whatsapp] sendMessage failed', err.message);
   }
 }

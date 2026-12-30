@@ -1,10 +1,9 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { use } from 'react';
 import Link from 'next/link';
 import {
   ArrowLeft,
-  Building2,
   Calendar,
   ExternalLink,
   Loader2,
@@ -26,14 +25,8 @@ const CHANNEL_LABEL: Record<string, string> = {
   web_test: 'Web Simulator',
 };
 
-export default function LeadDetailPage({ params }: { params: { id: string } }) {
-  const { lead, messages, loading, error, refetch } = useLeadDetail(params.id);
-  const [notice, setNotice] = useState<string | null>(null);
-
-  function flashNotice(text: string) {
-    setNotice(text);
-    setTimeout(() => setNotice(null), 2200);
-  }
+export default function LeadDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { lead, messages, loading, error, refetch } = useLeadDetail(use(params).id);
 
   const waLink = lead?.channel === 'whatsapp' && lead?.phone ? `https://wa.me/${lead.phone.replace(/[^0-9]/g, '')}` : null;
 
@@ -42,12 +35,6 @@ export default function LeadDetailPage({ params }: { params: { id: string } }) {
       <Link href="/dashboard/leads" className="mb-5 inline-flex items-center gap-1.5 text-sm font-medium text-muted hover:text-ink">
         <ArrowLeft size={15} /> Back to Leads
       </Link>
-
-      {notice && (
-        <div className="mb-4 rounded-2xl border border-[#e8e1cf] bg-[#faf3e4] px-4 py-2.5 text-sm text-[#a3762f]">
-          {notice}
-        </div>
-      )}
 
       {loading ? (
         <div className="flex items-center gap-2 py-20 text-muted">
@@ -89,15 +76,16 @@ export default function LeadDetailPage({ params }: { params: { id: string } }) {
 
           {/* Actions */}
           <div className="mb-6 flex flex-wrap gap-3">
-            <button
-              onClick={() => flashNotice('Calling — this button is a placeholder for now.')}
-              className="flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold text-white transition-transform hover:scale-[1.02] bg-[#141212]"
-            
-            >
-              <Phone size={15} /> Call Lead
-            </button>
+            {lead.phone && (
+              <a
+                href={`tel:${lead.phone}`}
+                className="flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold text-white transition-transform hover:scale-[1.02] bg-[#141212]"
+              >
+                <Phone size={15} /> Call lead
+              </a>
+            )}
 
-            {waLink ? (
+            {waLink && (
               <a
                 href={waLink}
                 target="_blank"
@@ -106,21 +94,7 @@ export default function LeadDetailPage({ params }: { params: { id: string } }) {
               >
                 <ExternalLink size={15} /> Open on WhatsApp
               </a>
-            ) : (
-              <button
-                onClick={() => flashNotice(`Opening the original ${CHANNEL_LABEL[lead.channel] || lead.channel} thread isn't wired up yet.`)}
-                className="flex items-center gap-2 rounded-full border border-[#e8e1cf] bg-white px-5 py-2.5 text-sm font-semibold text-muted transition-colors hover:border-[#dcb673]/60 hover:text-ink"
-              >
-                <ExternalLink size={15} /> Open Source
-              </button>
             )}
-
-            <button
-              onClick={() => flashNotice('Assigning to a teammate is coming soon.')}
-              className="flex items-center gap-2 rounded-full border border-[#e8e1cf] bg-white px-5 py-2.5 text-sm font-semibold text-muted transition-colors hover:border-[#dcb673]/60 hover:text-ink"
-            >
-              <Building2 size={15} /> Assign
-            </button>
 
             <button
               onClick={() => refetch()}

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { SESSION_COOKIE, isValidSessionToken } from '@/lib/utils/session';
 
-export async function middleware(req: NextRequest) {
+export async function proxy(req: NextRequest) {
   const token = req.cookies.get(SESSION_COOKIE)?.value;
   const valid = await isValidSessionToken(token);
   if (valid) return NextResponse.next();

@@ -70,8 +70,8 @@ export async function handleTurn({ channel, externalUserId, text, name, phone, l
     return { reply: null, lead, skipped: true };
   }
 
-  // Save the incoming customer message asynchronously to database so it doesn't block LLM generation
-  leadService.saveMessage({
+  // Saved while the model is thinking, and awaited below so a serverless host can't drop it.
+  const savedCustomerMessage = leadService.saveMessage({
     conversationId: conversation.id,
     leadId: lead.id,
     sender: 'customer',
@@ -88,7 +88,7 @@ export async function handleTurn({ channel, externalUserId, text, name, phone, l
     channel,
   });
 
-  // Save AI response and update lead state in parallel
+  await savedCustomerMessage; // first, so the two messages keep their order
   const [, refreshedLead] = await Promise.all([
     leadService.saveMessage({
       conversationId: conversation.id,

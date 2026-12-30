@@ -308,7 +308,7 @@ function playClip(file) {
   return new Promise((resolve) => {
     const audio = narrationEl;
     audio.muted = muted;
-    audio.src = `audio/${file}.wav`;
+    audio.src = `audio/${file}.mp3`;
 
     if (!narrationSource) {
       try {

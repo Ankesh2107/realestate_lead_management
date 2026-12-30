@@ -14,7 +14,6 @@ export async function getOrCreateLead({ channel, externalUserId, name, phone }: 
   const { data: existing, error: findErr } = await supabase
     .from('leads')
     .select('*')
-  
     .eq('channel', channel)
     .eq('external_user_id', externalUserId)
     .maybeSingle();
@@ -91,10 +90,10 @@ export async function getRecentHistory(conversationId: string, limit = 20) {
     .from('messages')
     .select('sender, content, created_at')
     .eq('conversation_id', conversationId)
-    .order('created_at', { ascending: true })
+    .order('created_at', { ascending: false })
     .limit(limit);
   if (error) throw error;
-  return data || [];
+  return (data || []).reverse(); // the newest messages, oldest first
 }
 
 export async function getLeadById(leadId: string) {

@@ -1,5 +1,5 @@
-import axios from 'axios';
 import logger from '../utils/logger';
+import { postToMeta } from '../utils/meta';
 import { handleIncoming } from '../services/debounceService';
 
 const VERIFY_TOKEN = process.env.META_VERIFY_TOKEN;
@@ -28,7 +28,7 @@ export function makeReceiveHandler(channelName: string, pageAccessTokenEnv: stri
           if (event.message?.is_echo) continue;
 
           handleIncoming(
-            { channel: channelName, externalUserId: senderId, text, name: null, phone: null },
+            { channel: channelName, externalUserId: senderId, text, messageId: event.message.mid, name: null, phone: null },
             async (reply) => sendMessage(senderId, reply, pageAccessTokenEnv)
           );
         }
@@ -47,11 +47,8 @@ export async function sendMessage(recipientId: string, text: string, pageAccessT
     return;
   }
   try {
-    await axios.post(
-      `https://graph.facebook.com/v20.0/me/messages?access_token=${token}`,
-      { recipient: { id: recipientId }, message: { text } }
-    );
+    await postToMeta('v20.0/me/messages', token, { recipient: { id: recipientId }, message: { text } });
   } catch (err: any) {
-    logger.error('[messenger] sendMessage failed', err.response?.data || err.message);
+    logger.error('[messenger] sendMessage failed', err.message);
   }
 }

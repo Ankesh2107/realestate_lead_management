@@ -5,6 +5,8 @@ import logger from '@/lib/utils/logger';
 
 const APP_SECRET = process.env.META_APP_SECRET || '';
 
+export const maxDuration = 60; // seconds: the wait for more messages, then the reply
+
 export async function GET(req: NextRequest) {
   return whatsapp.verify(new URL(req.url));
 }

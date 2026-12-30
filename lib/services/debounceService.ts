@@ -1,59 +1,30 @@
+import { waitUntil } from '@vercel/functions';
 import logger from '../utils/logger';
+import { createDebouncer } from '../utils/debounce';
 import { handleTurn } from './conversationService';
-
-const DEBOUNCE_MS = parseInt(process.env.DEBOUNCE_MS || '6000', 10);
-const buffers = new Map<string, { messages: string[]; timer: NodeJS.Timeout | null; meta: any }>();
-
-function key(channel: string, externalUserId: string) {
-  return `${channel}:${externalUserId}`;
-}
 
 export interface HandleIncomingParams {
   channel: string;
   externalUserId: string;
   text: string;
+  messageId?: string;
   name?: string | null;
   phone?: string | null;
   language?: string | null;
 }
 
-export function handleIncoming(
-  { channel, externalUserId, text, name, phone, language }: HandleIncomingParams,
-  onReply: (replyText: string, lead: any) => Promise<void>
-) {
-  const k = key(channel, externalUserId);
-  const existing = buffers.get(k);
+type Meta = Omit<HandleIncomingParams, 'text' | 'messageId'> & { onReply: (reply: string) => Promise<void> };
 
-  if (existing) {
-    if (existing.timer) clearTimeout(existing.timer);
-    existing.messages.push(text);
-  } else {
-    buffers.set(k, { messages: [text], timer: null, meta: { channel, externalUserId, name, phone, language } });
-  }
-
-  const entry = buffers.get(k)!;
-  entry.timer = setTimeout(() => flush(k, onReply), DEBOUNCE_MS);
-}
-
-async function flush(k: string, onReply: (replyText: string, lead: any) => Promise<void>) {
-  const entry = buffers.get(k);
-  if (!entry) return;
-  buffers.delete(k);
-
-  const combinedText = entry.messages.join('\n');
-  logger.info(`[debounce] flushing ${entry.messages.length} buffered message(s) for ${k}`);
-
+const add = createDebouncer<Meta>(parseInt(process.env.DEBOUNCE_MS || '6000', 10), async (texts, { onReply, ...who }) => {
   try {
-    const { reply, lead, skipped } = await handleTurn({
-      channel: entry.meta.channel,
-      externalUserId: entry.meta.externalUserId,
-      text: combinedText,
-      name: entry.meta.name,
-      phone: entry.meta.phone,
-      language: entry.meta.language,
-    });
-    if (!skipped && reply) await onReply(reply, lead);
+    const { reply, skipped } = await handleTurn({ ...who, text: texts.join('\n') });
+    if (!skipped && reply) await onReply(reply);
   } catch (err: any) {
-    logger.error('[debounce] flush failed', err);
+    logger.error('[debounce] turn failed', err);
   }
+});
+
+/** The webhook answers at once. waitUntil keeps the function running until the reply is sent. */
+export function handleIncoming({ text, messageId, ...who }: HandleIncomingParams, onReply: (reply: string) => Promise<void>) {
+  waitUntil(add(`${who.channel}:${who.externalUserId}`, text, { ...who, onReply }, messageId));
 }

@@ -3,6 +3,7 @@ import { toolDeclarations } from '../tools/toolDefinitions';
 import { executeTool } from '../tools/toolExecutor';
 import { buildSystemPrompt } from '../prompts/systemPrompt';
 import logger from '../utils/logger';
+import { canTryAnotherModel } from '../utils/modelErrors';
 
 const ORG_NAME = process.env.ORG_NAME || 'Skyline Realty';
 const CITY_FOCUS = process.env.ORG_CITY_FOCUS || '';
@@ -40,8 +41,8 @@ async function callModelWithFallback({ systemInstruction, contents }: { systemIn
       const result = await model.generateContent({ contents });
       return result;
     } catch (err: any) {
-      if (err.status === 429 || (err.message && (err.message.includes('429') || err.message.includes('Quota exceeded')))) {
-        logger.warn(`[gemini] Model '${modelName}' hit rate limit (429), switching to next free model...`);
+      if (canTryAnotherModel(err)) {
+        logger.warn(`[gemini] Model '${modelName}' failed (${err.status ?? 'no status'}), trying the next one`);
         lastError = err;
         continue;
       }
@@ -98,7 +99,7 @@ export async function generateReply({ lead, conversation, history, incomingText,
     try {
       result = await callModelWithFallback({ systemInstruction: systemPrompt, contents });
     } catch (err: any) {
-      logger.error('[gemini] All free fallback models hit rate limit (429):', err.message);
+      logger.error('[gemini] every model failed:', err.message);
       return {
         text: "Our service is experiencing high traffic right now. Please try sending your message again in a minute.",
         lead: lastKnownLead,
